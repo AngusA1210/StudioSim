@@ -36,10 +36,29 @@ var input := PackedFloat32Array()    # a live input's audio (mono), from sample 
 var input_start := -1
 
 var hear_from_camera := true  # while the video's camera is the one looked through, the room heard from it too
+var hide_labels := true       # the names over the instruments left out of the video's camera and a mic's view
+var loudness := -18.0         # dBFS RMS that a video's sound is brought to while something plays (peaks under -1 dBFS)
+const LABELS_LAYER := 20      # (the layer a mic's panel leaves out of its view: mic_panel.gd's HIDDEN_LAYER)
 var _look := Vector3.ZERO  # what the camera looks at
 var _caption: PanelContainer
 var _caption_text: Label
 var _caption_tween: Tween
+var _pointer: Pointer
+
+
+## The pointer drawn over the video, where a viewer would see a mouse: an arrow, and a ring spreading as it clicks.
+class Pointer extends Node2D:
+	var ring := 0.0  # how far a click's ring has spread (0 to 1; 0, none)
+	var ring_color := Color.WHITE
+
+	func _draw() -> void:
+		if ring > 0.0:
+			draw_arc(Vector2.ZERO, 5.0 + 24.0 * ring, 0.0, TAU, 48, Color(ring_color, 1.0 - ring), 3.0, true)
+		var arrow := PackedVector2Array([Vector2(0, 0), Vector2(0, 23), Vector2(5.6, 17.6), Vector2(9.6, 26.4), Vector2(13.4, 24.8),
+			Vector2(9.4, 16.2), Vector2(16.6, 16.2)])
+		draw_colored_polygon(arrow, Color(0.98, 0.98, 1.0))
+		arrow.append(arrow[0])
+		draw_polyline(arrow, Color(0.02, 0.03, 0.05, 0.9), 1.6, true)
 
 
 func _initialize() -> void:
@@ -83,6 +102,10 @@ func _run(scene) -> void:
 		return
 	cam = Camera3D.new()
 	cam.near = 0.05
+	if hide_labels:
+		cam.cull_mask = 0xFFFFF & ~(1 << (LABELS_LAYER - 1))
+		main.player.camera.cull_mask = cam.cull_mask  # (and from your own eyes, when the video looks through them)
+		main.player.fly_camera.cull_mask = cam.cull_mask
 	main.add_child(cam)
 	await scene.run(self)
 	if recording:
@@ -103,6 +126,9 @@ func _tick() -> void:
 	if recording:
 		view.get_texture().get_image().save_jpg(out + "frames/%05d.jpg" % frame, 0.92)
 		frame += 1
+	if hide_labels:  # (each frame: an instrument added, or a mic's panel closed, puts its name back)
+		for inst in main.instruments:
+			inst.set_hidden_layer(LABELS_LAYER, true)
 	if hear_from_camera and cam != null and cam.current:  # (after the player's own, which it then stands in for)
 		main.audio.set_listener(cam.global_transform)
 	_render(per_frame)
@@ -147,6 +173,51 @@ func seconds(t: float) -> void:
 	await frames(maxi(1, roundi(t * fps)))
 
 
+## Waits until `t` seconds into the recording.
+func until(t: float) -> void:
+	while frame < roundi(t * fps):
+		await process_frame
+
+
+## The pointer moved, eased, to the middle of `target` (a control) over `duration` seconds; shown first, coming in from
+## below and to the right, if it wasn't.
+func point(target: Control, duration := 0.6) -> void:
+	var to := target.get_global_rect().get_center()
+	if not _pointer.visible:
+		_pointer.position = to + Vector2(120.0, 160.0)
+		_pointer.visible = true
+	var from := _pointer.position
+	var n := maxi(1, roundi(duration * fps))
+	for i in n:
+		_pointer.position = from.lerp(to, smoothstep(0.0, 1.0, float(i + 1) / n))
+		await process_frame
+
+
+## A click on `target`: the pointer moved to it, `action` done, and a ring spread from it.
+func click(target: Control, action: Callable, duration := 0.6) -> void:
+	await point(target, duration)
+	action.call()
+	for i in 12:
+		_pointer.ring = (i + 1) / 12.0
+		_pointer.queue_redraw()
+		await process_frame
+	_pointer.ring = 0.0
+	_pointer.queue_redraw()
+
+
+## A knob turned: the pointer moved to it, and `set` called with each value from `from` to `to` over `duration`.
+func turn(target: Control, set: Callable, from: float, to: float, duration := 1.5) -> void:
+	await point(target)
+	var n := maxi(1, roundi(duration * fps))
+	for i in n:
+		set.call(lerpf(from, to, smoothstep(0.0, 1.0, float(i + 1) / n)))
+		await process_frame
+
+
+func hide_pointer() -> void:
+	_pointer.visible = false
+
+
 ## Starts the recording: from the next frame, each one saved, and the sound.
 func start() -> void:
 	recording = true
@@ -158,7 +229,7 @@ func start() -> void:
 ## Stops it, and writes its sound.
 func stop() -> void:
 	recording = false
-	_write_wav(out + "sound.wav", sound)
+	_write_wav(out + "sound.wav", _levelled(sound))
 	print("RECORDED %d frames at %d fps (%.1f s) into %s" % [frame, fps, frame / float(fps), out])
 
 
@@ -206,6 +277,11 @@ func player_view() -> void:
 	main.player.look_through()
 
 
+## Captions along the top of the view rather than the bottom (where the keyboard is shown while you play).
+func caption_at_top(top: bool) -> void:
+	_caption.size_flags_vertical = Control.SIZE_SHRINK_BEGIN if top else Control.SIZE_SHRINK_END
+
+
 ## A caption along the bottom ("" puts it away), faded in.
 func caption(text: String) -> void:
 	if _caption_tween != null:
@@ -219,12 +295,19 @@ func caption(text: String) -> void:
 	_caption_tween.tween_property(_caption, "modulate:a", 1.0, 0.3)
 
 
-## A MIDI file's notes and sustain pedal (video/sources/<name>) on an instrument, from `after` seconds from now, each
+## Calls `action` `after` seconds from now, at its exact sample (the sound rendered up to it first).
+func at_time(after: float, action: Callable) -> void:
+	events.append([at + roundi(after * RATE), action])
+	events.sort_custom(func(a, b): return a[0] < b[0])
+
+
+## A MIDI file's notes and sustain pedal (video/sources/<name>, or tools/video/<name>) on an instrument, from `after` seconds from now, each
 ## at its own sample, as a controller plays them. Returns the file's tempo (BPM) and how long it lasts (seconds).
 func play_midi(inst, name: String, after := 0.0) -> Dictionary:
-	var song: Dictionary = load(here.path_join("midi_file.gd")).read(sources + name)
+	var path := sources + name if FileAccess.file_exists(sources + name) else here.path_join(name)
+	var song: Dictionary = load(here.path_join("midi_file.gd")).read(path)
 	if song.is_empty():
-		_fail("could not read the MIDI file " + sources + name)
+		_fail("could not read the MIDI file " + path)
 		return song
 	var id: int = inst.source_id
 	var audio = main.audio
@@ -253,6 +336,35 @@ func live_input(inst, name: String, after := 0.0) -> float:
 	main.set_input(inst, true)
 	input_start = at + roundi(after * RATE)
 	return input.size() / float(RATE)
+
+
+## The sound made as loud as the other videos': its RMS while something plays (50 ms at a time, louder than -50 dBFS)
+## brought to `loudness`, unless that would take its peaks over -1 dBFS.
+func _levelled(data: PackedFloat32Array) -> PackedFloat32Array:
+	var window := RATE / 20 * 2
+	var energy := 0.0
+	var counted := 0
+	var peak := 0.0
+	var i := 0
+	while i + window <= data.size():
+		var e := 0.0
+		for k in range(i, i + window):
+			var v := data[k]
+			e += v * v
+			peak = maxf(peak, absf(v))
+		if e / window > 1e-5:
+			energy += e
+			counted += window
+		i += window
+	if counted == 0 or peak <= 0.0:
+		return data
+	var rms_db := 10.0 * log(energy / counted) / log(10.0)
+	var gain_db := minf(loudness - rms_db, -1.0 - linear_to_db(peak))
+	var gain := db_to_linear(gain_db)
+	for k in data.size():
+		data[k] *= gain
+	print("LEVEL %.1f dBFS RMS, peaks %.1f dBFS: %+.1f dB" % [rms_db, linear_to_db(peak), gain_db])
+	return data
 
 
 # ── WAV files ──────────────────────────────────────────────────────────────────────────────────────────────
@@ -347,6 +459,7 @@ func _build_caption() -> void:
 	var holder := MarginContainer.new()
 	holder.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	holder.add_theme_constant_override("margin_bottom", 54)
+	holder.add_theme_constant_override("margin_top", 40)
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(holder)
 	_caption = PanelContainer.new()
@@ -360,3 +473,7 @@ func _build_caption() -> void:
 	_caption_text.add_theme_color_override("font_color", UI.INK)
 	_caption_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_caption.add_child(_caption_text)
+	_pointer = Pointer.new()
+	_pointer.ring_color = UI.ACCENT
+	_pointer.visible = false
+	layer.add_child(_pointer)
