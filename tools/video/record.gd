@@ -192,7 +192,11 @@ func until(t: float) -> void:
 ## The pointer moved, eased, to the middle of `target` (a control) over `duration` seconds; shown first, coming in from
 ## below and to the right, if it wasn't.
 func point(target: Control, duration := 0.6) -> void:
-	var to := target.get_global_rect().get_center()
+	await point_to(target.get_global_rect().get_center(), duration)
+
+
+## The pointer moved, eased, to a point on the screen (in the interface's own units) over `duration` seconds.
+func point_to(to: Vector2, duration := 0.6) -> void:
 	if not _pointer.visible:
 		_pointer.position = to + Vector2(120.0, 160.0)
 		_pointer.visible = true
@@ -203,16 +207,41 @@ func point(target: Control, duration := 0.6) -> void:
 		await process_frame
 
 
-## A click on `target`: the pointer moved to it, `action` done, and a ring spread from it.
-func click(target: Control, action: Callable, duration := 0.6) -> void:
-	await point(target, duration)
+## A click at a point on the screen: the pointer moved there, `action` done, and a ring spread from it.
+func click_at(to: Vector2, action: Callable, duration := 0.6) -> void:
+	await point_to(to, duration)
 	action.call()
+	await _ring()
+
+
+## A drag from one point to another over `duration` seconds, `moved` called with how far along it is (0 to 1) each
+## frame of it: the pointer pressed at `from` (a ring there), and carried to `to`.
+func drag(from: Vector2, to: Vector2, moved: Callable, duration := 1.2) -> void:
+	await point_to(from)
+	_pointer.ring = 0.35
+	_pointer.queue_redraw()
+	var n := maxi(1, roundi(duration * fps))
+	for i in n:
+		var t := smoothstep(0.0, 1.0, float(i + 1) / n)
+		_pointer.position = from.lerp(to, t)
+		moved.call(t)
+		await process_frame
+	_pointer.ring = 0.0
+	_pointer.queue_redraw()
+
+
+func _ring() -> void:
 	for i in 12:
 		_pointer.ring = (i + 1) / 12.0
 		_pointer.queue_redraw()
 		await process_frame
 	_pointer.ring = 0.0
 	_pointer.queue_redraw()
+
+
+## A click on `target`: the pointer moved to it, `action` done, and a ring spread from it.
+func click(target: Control, action: Callable, duration := 0.6) -> void:
+	await click_at(target.get_global_rect().get_center(), action, duration)
 
 
 ## A knob turned: the pointer moved to it, and `set` called with each value from `from` to `to` over `duration`.
@@ -352,8 +381,9 @@ func play_midi(inst, name: String, after := 0.0, from := 0.0, to := INF) -> Dict
 
 ## A DI recording (video/sources/<name>, a WAV) as an amp's or a Speaker's input, on the interface's input 1, from
 ## `after` seconds from now, as if played into it there and then: the whole of it, or `length` seconds of it from
-## `from` seconds in, faded in and out a little at its ends. Returns how long it lasts (seconds).
-func live_input(inst, name: String, after := 0.0, from := 0.0, length := -1.0) -> float:
+## `from` seconds in, faded in and out a little at its ends. Its input is switched on, unless `switch_on` is false (an
+## armed track, which hears its input while recording anyway). Returns how long it lasts (seconds).
+func live_input(inst, name: String, after := 0.0, from := 0.0, length := -1.0, switch_on := true) -> float:
 	input = _read_wav(sources + name)
 	if input.is_empty():
 		_fail("could not read the DI recording " + sources + name)
@@ -369,7 +399,8 @@ func live_input(inst, name: String, after := 0.0, from := 0.0, length := -1.0) -
 		for i in fade_out:
 			input[input.size() - 1 - i] *= float(i) / fade_out
 	main.set_input_channel(inst, 0)
-	main.set_input(inst, true)
+	if switch_on:
+		main.set_input(inst, true)
 	input_start = at + roundi(after * RATE)
 	return input.size() / float(RATE)
 
