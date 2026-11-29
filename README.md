@@ -54,7 +54,7 @@ recording, mixing, room acoustics, playing together, making the app, and how the
 
 StudioSim 0.2.0 is out. Next, in this order:
 
-1. **More demonstration videos**: the first four are on the website's front page.
+1. **More demonstration videos**: the first five, made by Claude, are on the website's front page; human-made ones will replace them.
 2. **ASIO in the Windows app**, once Steinberg's ASIO licence is signed.
 3. **Apps that open without warnings**: signed for macOS and Windows.
 4. **More for playing and recording music**, from then on: VR among the first.

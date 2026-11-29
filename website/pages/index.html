@@ -22,7 +22,8 @@ class: page home
         aria-label="A minute of StudioSim: the room and its band, its surfaces made concrete, a drum kit miked up, a guitar through an amp and pedals, and the mix window.">
         <source src="{{root}}video/overview.mp4" type="video/mp4">
       </video>
-      <figcaption>A minute of it, recorded from the app with its own sound. Best on headphones.</figcaption>
+      <figcaption>A minute of it, recorded from the app with its own sound. Best on headphones. Made by Claude
+      (<a href="#videos">see below</a>).</figcaption>
     </figure>
   </div>
 </section>
@@ -103,9 +104,12 @@ class: page home
 
 <section class="band">
   <div class="wrap">
-    <h2 class="section-title">Videos</h2>
+    <h2 class="section-title" id="videos">Videos</h2>
     <p class="section-lede">Each one recorded from the app itself, with the sound it made, heard from where its camera
     stands. Best on headphones.</p>
+    <p class="video-note">These demos were created by Claude, Anthropic's AI, which scripted them in the app and
+    recorded them; the guitar is mine. I am working on human-made demos now that will replace these at a future
+    date.</p>
     <div class="video-grid">
       <figure class="video-card">
         <video controls preload="metadata" playsinline poster="{{root}}video/guitar-clean.jpg" width="1920" height="1080">
@@ -128,6 +132,14 @@ class: page home
         </video>
         <figcaption><strong>Keys, with the band</strong> An electric piano played from a MIDI keyboard, alone and then
         over the room's looping patterns, and as you'd hear it sat at the keys.</figcaption>
+      </figure>
+      <figure class="video-card">
+        <video controls preload="metadata" playsinline poster="{{root}}video/recording.jpg" width="1920" height="1080">
+          <source src="{{root}}video/recording.mp4" type="video/mp4">
+        </video>
+        <figcaption><strong>Recording and editing</strong> The guitar recorded in a Record room over a drum clip, then
+        trimmed, copied and faded, and played back re-amped from its DI, the amp's head changed after the
+        fact.</figcaption>
       </figure>
     </div>
   </div>

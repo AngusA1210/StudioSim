@@ -532,12 +532,23 @@ a.card:hover {
 
 .video-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: clamp(16px, 2.4vw, 28px);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(20px, 3vw, 36px);
 }
 
 .video-card {
   margin: 0;
+}
+
+.video-note {
+  max-width: 62ch;
+  margin: -0.8em 0 1.6em;
+  padding: 10px 14px;
+  border-left: 3px solid var(--accent);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--text);
+  font-size: 0.92rem;
 }
 
 .video-card figcaption {
