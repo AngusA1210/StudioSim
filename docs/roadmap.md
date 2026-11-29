@@ -39,9 +39,9 @@ StudioSim 0.2.0 is out: free software under the GPL, its source public, its webs
 
 To do, in this order:
 
-1. **More demonstration videos**: the first five are on the website's front page (a minute of everything, a clean
-   guitar miked up, crunch and pedals, keys with the band, and recording and editing), made by Claude; still to
-   come, playing together, and human-made demos to replace them. Recorded from the app itself, with its sound.
+1. **More demonstration videos**: six are on the website's front page (a minute of everything, a clean
+   guitar miked up, crunch and pedals, keys with the band, recording and editing, and playing together), made by
+   Claude; still to come, human-made demos to replace them. Recorded from the app itself, with its sound.
 2. **ASIO in the Windows app**, once Steinberg's (free) proprietary ASIO licence is signed: the build already has it
    when the SDK is there.
 3. **Apps that open without warnings**: on a Mac, signed with an Apple Developer ID and notarized by Apple (and
