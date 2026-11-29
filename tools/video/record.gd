@@ -29,6 +29,12 @@ var cam: Camera3D
 
 var recording := false
 var _ticks := 0  # frames run in all, for the watchdog
+## Kept to the clock on the wall (a scene sets it): a frame's sound rendered no sooner than it is due, so that what is
+## timed by the wall clock (another copy of the game playing together with this one) keeps in step with what is heard.
+var realtime := false
+var _wall_from := -1      # (the wall clock, and the samples rendered, when keeping to it began)
+var _rendered_from := 0
+var _most_behind := 0.0   # how far behind the wall clock it fell, at most (seconds)
 const MOST_TICKS := 30 * 60 * 6  # (six minutes of frames: a scene that stopped on an error never ends otherwise)
 var frame := 0                       # frames saved
 var at := 0                          # samples rendered
@@ -142,6 +148,15 @@ func _tick() -> void:
 	if hear_from_camera and cam != null and cam.current:  # (after the player's own, which it then stands in for)
 		main.audio.set_listener(cam.global_transform)
 	_render(per_frame)
+	if realtime:
+		if _wall_from < 0:
+			_wall_from = Time.get_ticks_usec()
+			_rendered_from = at
+		var ahead := (at - _rendered_from) * 1000000 / RATE - (Time.get_ticks_usec() - _wall_from)
+		if ahead > 0:
+			OS.delay_usec(ahead)
+		else:
+			_most_behind = maxf(_most_behind, -ahead / 1e6)
 
 
 ## Renders `n` samples, stopping at each event's sample to send it (so that a note sounds where it was played, to
@@ -270,6 +285,8 @@ func stop() -> void:
 	recording = false
 	_write_wav(out + "sound.wav", _levelled(sound))
 	print("RECORDED %d frames at %d fps (%.1f s) into %s" % [frame, fps, frame / float(fps), out])
+	if realtime:
+		print("(kept to the wall clock: at most %.0f ms behind it)" % (_most_behind * 1000.0))
 
 
 ## The room from the video's own camera, the screen's readouts put away.
