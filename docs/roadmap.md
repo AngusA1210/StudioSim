@@ -34,14 +34,14 @@ through a session server by a code; a room browser for the rooms on one network 
 (on a free Cloudflare Worker); the host's rules; getting back in after a lost connection (see
 [Playing together](playing-together.md)). It is still to be tried by ear between computers on different networks.
 
-StudioSim 0.1.0 is out: free software under the GPL, its source public, its website live with downloads for macOS
+StudioSim 0.2.0 is out: free software under the GPL, its source public, its website live with downloads for macOS
 (Apple silicon) and Windows, made by GitHub Actions for each release.
 
 To do, in this order:
 
-1. **Demonstration videos**: short ones of its features (walking a room and hearing it change, an amp miked up, a
-   recording made and edited, playing together), for the website and to show it. Recorded from the app itself, with
-   its sound.
+1. **More demonstration videos**: the first four are on the website's front page (a minute of everything, a clean
+   guitar miked up, crunch and pedals, and keys with the band); still to come, a recording made and edited, and
+   playing together. Recorded from the app itself, with its sound.
 2. **ASIO in the Windows app**, once Steinberg's (free) proprietary ASIO licence is signed: the build already has it
    when the SDK is there.
 3. **Apps that open without warnings**: on a Mac, signed with an Apple Developer ID and notarized by Apple (and

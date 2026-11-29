@@ -18,8 +18,11 @@ class: page home
       <p class="status">{{versions}}, free for macOS (Apple silicon) and Windows.</p>
     </div>
     <figure class="shot hero-shot">
-      <a class="zoom" href="{{root}}img/room-overview.jpg"><img src="{{root}}img/room-overview.jpg" width="1600" height="900"
-        alt="A room in StudioSim seen from above one corner: a miked-up drum kit against a brick wall, keys, a modular synth, tubular bells and a PA speaker on a wooden floor, with a player in headphones standing among them."></a>
+      <video controls preload="metadata" playsinline poster="{{root}}video/overview.jpg" width="1920" height="1080"
+        aria-label="A minute of StudioSim: the room and its band, its surfaces made concrete, a drum kit miked up, a guitar through an amp and pedals, and the mix window.">
+        <source src="{{root}}video/overview.mp4" type="video/mp4">
+      </video>
+      <figcaption>A minute of it, recorded from the app with its own sound. Best on headphones.</figcaption>
     </figure>
   </div>
 </section>
@@ -99,14 +102,33 @@ class: page home
 </section>
 
 <section class="band">
-  <div class="wrap videos">
-    <div>
-      <h2 class="section-title">Videos</h2>
-      <p>Short demonstrations are being recorded: walking a room and hearing it change, miking an amp, making and
-      editing a recording, and playing together. They will be here soon.</p>
-    </div>
-    <div class="video-slots" aria-hidden="true">
-      <span>Walking the room</span><span>Miking an amp</span><span>Recording</span><span>Playing together</span>
+  <div class="wrap">
+    <h2 class="section-title">Videos</h2>
+    <p class="section-lede">Each one recorded from the app itself, with the sound it made, heard from where its camera
+    stands. Best on headphones.</p>
+    <div class="video-grid">
+      <figure class="video-card">
+        <video controls preload="metadata" playsinline poster="{{root}}video/guitar-clean.jpg" width="1920" height="1080">
+          <source src="{{root}}video/guitar-clean.mp4" type="video/mp4">
+        </video>
+        <figcaption><strong>A clean guitar, miked up</strong> A guitar played into an interface's instrument input,
+        through a combo amp. Its knobs turned, then the mic slid across its speaker, and the amp heard from across the
+        room.</figcaption>
+      </figure>
+      <figure class="video-card">
+        <video controls preload="metadata" playsinline poster="{{root}}video/guitar-crunch.jpg" width="1920" height="1080">
+          <source src="{{root}}video/guitar-crunch.mp4" type="video/mp4">
+        </video>
+        <figcaption><strong>Crunch, and pedals</strong> The same guitar with the amp's gain turned up as it plays, then
+        an overdrive, a delay in time with the tempo, and a reverb switched on in turn.</figcaption>
+      </figure>
+      <figure class="video-card">
+        <video controls preload="metadata" playsinline poster="{{root}}video/keys.jpg" width="1920" height="1080">
+          <source src="{{root}}video/keys.mp4" type="video/mp4">
+        </video>
+        <figcaption><strong>Keys, with the band</strong> An electric piano played from a MIDI keyboard, alone and then
+        over the room's looping patterns, and as you'd hear it sat at the keys.</figcaption>
+      </figure>
     </div>
   </div>
 </section>

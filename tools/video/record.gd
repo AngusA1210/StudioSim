@@ -28,6 +28,8 @@ var view: SubViewport
 var cam: Camera3D
 
 var recording := false
+var _ticks := 0  # frames run in all, for the watchdog
+const MOST_TICKS := 30 * 60 * 6  # (six minutes of frames: a scene that stopped on an error never ends otherwise)
 var frame := 0                       # frames saved
 var at := 0                          # samples rendered
 var sound := PackedFloat32Array()    # what was heard while recording (interleaved stereo)
@@ -92,7 +94,11 @@ func _initialize() -> void:
 	view.notification(Node.NOTIFICATION_VP_MOUSE_ENTER)
 	_build_caption()
 	process_frame.connect(_tick)
-	_run(load(script_path).new())
+	var scene_script: GDScript = load(script_path)
+	if scene_script == null or not scene_script.can_instantiate():
+		_fail("the scene tools/video/scenes/%s.gd has an error (see above)" % scene_name)
+		return
+	_run(scene_script.new())
 
 
 func _run(scene) -> void:
@@ -106,6 +112,7 @@ func _run(scene) -> void:
 		cam.cull_mask = 0xFFFFF & ~(1 << (LABELS_LAYER - 1))
 		main.player.camera.cull_mask = cam.cull_mask  # (and from your own eyes, when the video looks through them)
 		main.player.fly_camera.cull_mask = cam.cull_mask
+		main.title.camera.cull_mask = cam.cull_mask
 	main.add_child(cam)
 	await scene.run(self)
 	if recording:
@@ -121,6 +128,9 @@ func _fail(why: String) -> void:
 # ── Each frame: the picture drawn last saved, and the sound heard over it rendered ───────────────────────────
 
 func _tick() -> void:
+	_ticks += 1
+	if _ticks == MOST_TICKS:
+		_fail("the scene never finished (stopped on an error?)")
 	if main == null or main.audio == null:
 		return
 	if recording:
@@ -301,9 +311,11 @@ func at_time(after: float, action: Callable) -> void:
 	events.sort_custom(func(a, b): return a[0] < b[0])
 
 
-## A MIDI file's notes and sustain pedal (video/sources/<name>, or tools/video/<name>) on an instrument, from `after` seconds from now, each
-## at its own sample, as a controller plays them. Returns the file's tempo (BPM) and how long it lasts (seconds).
-func play_midi(inst, name: String, after := 0.0) -> Dictionary:
+## A MIDI file's notes and sustain pedal (video/sources/<name>, or tools/video/<name>) on an instrument, from `after`
+## seconds from now, each at its own sample, as a controller plays them: the whole file, or the part of it from `from`
+## to `to` seconds in (whatever is still held at `to` let go there, the pedal too). Returns the file's {events, bpm,
+## length}.
+func play_midi(inst, name: String, after := 0.0, from := 0.0, to := INF) -> Dictionary:
 	var path := sources + name if FileAccess.file_exists(sources + name) else here.path_join(name)
 	var song: Dictionary = load(here.path_join("midi_file.gd")).read(path)
 	if song.is_empty():
@@ -311,27 +323,51 @@ func play_midi(inst, name: String, after := 0.0) -> Dictionary:
 		return song
 	var id: int = inst.source_id
 	var audio = main.audio
-	var from := at + roundi(after * RATE)
+	var start := at + roundi(after * RATE)
+	var held := {}
+	var pedal := false
 	for e in song.events:
-		var sample: int = from + roundi(e[0] * RATE)
+		if e[0] < from or e[0] >= to:
+			continue
+		var sample: int = start + roundi((e[0] - from) * RATE)
 		match e[1]:
 			"on":
+				held[e[2]] = true
 				events.append([sample, func() -> void: audio.note_on(id, e[2], e[3])])
 			"off":
+				held.erase(e[2])
 				events.append([sample, func() -> void: audio.note_off(id, e[2])])
 			"sustain":
+				pedal = e[2] == 1
 				events.append([sample, func() -> void: audio.set_sustain(id, e[2] == 1)])
+	if to < INF:
+		var end: int = start + roundi((to - from) * RATE)
+		for note in held:
+			events.append([end, func() -> void: audio.note_off(id, note)])
+		if pedal:
+			events.append([end, func() -> void: audio.set_sustain(id, false)])
 	events.sort_custom(func(a, b): return a[0] < b[0])
 	return song
 
 
 ## A DI recording (video/sources/<name>, a WAV) as an amp's or a Speaker's input, on the interface's input 1, from
-## `after` seconds from now, as if played into it there and then. Returns how long it lasts (seconds).
-func live_input(inst, name: String, after := 0.0) -> float:
+## `after` seconds from now, as if played into it there and then: the whole of it, or `length` seconds of it from
+## `from` seconds in, faded in and out a little at its ends. Returns how long it lasts (seconds).
+func live_input(inst, name: String, after := 0.0, from := 0.0, length := -1.0) -> float:
 	input = _read_wav(sources + name)
 	if input.is_empty():
 		_fail("could not read the DI recording " + sources + name)
 		return 0.0
+	if from > 0.0 or length > 0.0:
+		var first := clampi(roundi(from * RATE), 0, input.size())
+		var last := input.size() if length <= 0.0 else mini(first + roundi(length * RATE), input.size())
+		input = input.slice(first, last)
+		var fade_in := mini(RATE / 30, input.size())
+		var fade_out := mini(RATE * 3 / 10, input.size())
+		for i in fade_in:
+			input[i] *= float(i) / fade_in
+		for i in fade_out:
+			input[input.size() - 1 - i] *= float(i) / fade_out
 	main.set_input_channel(inst, 0)
 	main.set_input(inst, true)
 	input_start = at + roundi(after * RATE)

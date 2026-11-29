@@ -1,6 +1,6 @@
 # Cloudflare sends these with the site's pages.
-# The site is its own files alone, so nothing from elsewhere is allowed to load. Videos embedded from another site
-# later will need that site added (frame-src).
+# The site is its own files alone, so nothing from elsewhere is allowed to load (its videos are its own files too). A
+# video embedded from another site later (YouTube, say) will need that site added (frame-src).
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
@@ -9,4 +9,7 @@
   Content-Security-Policy: default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
 
 /img/*
+  Cache-Control: public, max-age=604800
+
+/video/*
   Cache-Control: public, max-age=604800

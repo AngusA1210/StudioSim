@@ -87,7 +87,9 @@ to that version's file on GitHub (`https://github.com/AngusA1210/StudioSim/relea
 and `StudioSim-Windows-Setup.exe`). Releases are made by `.github/workflows/release.yml`, their notes on GitHub made
 from the same entry (see [Making a release](building.md#making-a-release)).
 
-## Later
+## Videos
 
-- **The videos.** The front page has a place for them. A video kept on another site (YouTube, say) needs that site
-  allowed in `static/_headers` (`frame-src`), or it won't show.
+The front page shows them from `static/video/`: each an MP4 and a JPEG of one of its frames, shown before it plays.
+They are made by `tools/video/record.sh` (see [Recording the demo videos](building.md#recording-the-demo-videos))
+and kept under 20 MB, since Cloudflare serves no file over 25 MiB. A video kept on another site (YouTube, say) needs
+that site allowed in `static/_headers` (`frame-src`), or it won't show.

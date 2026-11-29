@@ -52,9 +52,9 @@ recording, mixing, room acoustics, playing together, making the app, and how the
 
 ## Roadmap
 
-StudioSim 0.1.0 is out, and 0.2.0 as a preview. Next, in this order:
+StudioSim 0.2.0 is out. Next, in this order:
 
-1. **Demonstration videos** of what it does, for the website and to show it.
+1. **More demonstration videos**: the first four are on the website's front page.
 2. **ASIO in the Windows app**, once Steinberg's ASIO licence is signed.
 3. **Apps that open without warnings**: signed for macOS and Windows.
 4. **More for playing and recording music**, from then on: VR among the first.
