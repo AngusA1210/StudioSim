@@ -79,6 +79,7 @@ audio_core/
   tests/session_server_tests.cpp  the session server's checks: codes, finding a session, a relay
   tests/plugin_panel_tests.mm     a plug-in's window on a Mac and the keyboard: a knob turned as notes play, typing in it
                                   (two windows, brought up for a second or two)
+  tests/plugin_window_tests.cpp   the same on Windows (it moves and clicks the mouse for a few seconds)
 game/tests/ui_check.gd     the game driven by pretend keys and clicks: title, playing, patterns, instruments, amps, room, menus,
                            presets, and rooms (making, saving, backups, opening), and playing together
 game/tests/together_guest.gd  a second copy of the game that joins the room ui_check.gd hosts, and does what it asks

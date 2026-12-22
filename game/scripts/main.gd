@@ -78,6 +78,7 @@ const SPAWN := Vector3(0.0, 0.0, 3.6)
 const CHANNEL_TRIM := 0.88
 const DEFAULT_TEMPO := 92.0
 const DEFAULT_SWING := 0.14
+const KEYBOARD_AWAY := 0.15  # seconds: the keyboard gone from the game this long, the notes held are let go
 
 var audio: StudioSimAudio
 var settings := Settings.new()
@@ -148,6 +149,7 @@ var _reduction_age := 0.0
 var _clip_age := 10.0
 var _frames := 0
 var _elapsed := 0.0
+var _has_keyboard := true  # the game's window has it (rather than a plug-in's, or another program)
 var _midi_poll := 0.0
 var _delay_poll := 0.0
 # Delay compensation as the audio core last worked it out (refresh_delays): {on, total, tracks: {id: {delay,
@@ -282,8 +284,14 @@ func _ready() -> void:
 	loading.setup(self)
 	get_tree().auto_accept_quit = false  # quitting asks first whether to save the room
 	# Should the game lose the keyboard (to a plug-in's window, say), let go of every note held: the keys' letting go
-	# would never arrive, and the notes would hang.
-	get_window().focus_exited.connect(func() -> void: player.release_keys())
+	# would never arrive, and the notes would hang. (Not at once: a plug-in clicked may take it for a moment, its window
+	# giving it straight back, and a note held goes on as its knob is turned.)
+	get_window().focus_entered.connect(func() -> void: _has_keyboard = true)
+	get_window().focus_exited.connect(func() -> void:
+		_has_keyboard = false
+		await get_tree().create_timer(KEYBOARD_AWAY).timeout
+		if not _has_keyboard:
+			player.release_keys())
 	_apply_display()
 	if not options.has("skip-title"):
 		title.open()

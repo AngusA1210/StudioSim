@@ -1971,7 +1971,13 @@ func _run() -> void:
 	key(KEY_D)
 	await frames(2)
 	main.get_window().focus_exited.emit()  # as when a plug-in's window takes the keyboard
-	await frames(2)
+	await frames(1)
+	main.get_window().focus_entered.emit()  # and gives it straight back, a knob in it clicked
+	await seconds(main.KEYBOARD_AWAY + 0.1)
+	check(player.held.has(KEY_D), "a note held goes on when a plug-in's window takes the keyboard for a moment, a knob in it clicked")
+	main.get_window().focus_exited.emit()
+	await seconds(main.KEYBOARD_AWAY + 0.1)
+	main.get_window().focus_entered.emit()
 	check(player.held.is_empty(), "should the game lose the keyboard, the notes held are let go rather than left hanging")
 	key(KEY_D, false)
 	await tap(KEY_ESCAPE)

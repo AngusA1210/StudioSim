@@ -3,9 +3,12 @@
 // it. Its messages go through the game's own message loop, as every window on the game's thread does.
 //
 // It leaves the keyboard with the game, so that the computer keyboard keeps playing while a knob in it is turned: a
-// click doesn't make it the active window. A plug-in can still take the keyboard (a box of its own clicked to type
-// into gives itself the focus), and keeps it while something in it is typed into, which shows a text caret; once the
-// click is over and nothing is, it goes back to the game.
+// click doesn't make it the active window. Many plug-ins take the keyboard on any click all the same (JUCE's views do),
+// and a box of their own clicked to type into has to. They keep it while something in them is typed into, which shows a
+// text caret; if nothing is, it goes back to the game as soon as the plug-in has dealt with the click, the button still
+// down. That is before Godot tells the game it was gone, unless the plug-in draws itself in a browser (the UADx ones):
+// that is a program of its own, and the keyboard is away for some hundredths of a second. The game holds its notes
+// that long (main.gd), and is given the note keys pressed or let go meanwhile.
 
 #include "plugin_window.h"
 
@@ -30,7 +33,8 @@ std::wstring wide(const std::string& utf8) {
     return out;
 }
 
-const UINT_PTR kKeyboardTimer = 1;  // a few times a second: where the keyboard should be
+const UINT_PTR kKeyboardTimer = 1;     // a few times a second: where the keyboard should be
+const UINT kSettleKeyboard = WM_APP + 1;  // posted, to look at that once what is being dealt with is done
 
 // Whether something in a plug-in's window is being typed into: a text caret in it, as a text box shows (the system's
 // own, and JUCE's, which makes one for the system's text input while one of its boxes has the keyboard).
@@ -41,13 +45,50 @@ bool typingIn(HWND window) {
     return info.hwndCaret == window || IsChild(window, info.hwndCaret) != FALSE;
 }
 
-// The keyboard back with the game, if the plug-in's window has it, once a click in it is over and nothing in it is
-// being typed into (a knob of a plug-in that takes the keyboard on every click, say).
+// Whether a menu of the system's is open (a plug-in's, which the keyboard moving would close).
+bool inMenu() {
+    GUITHREADINFO info{};
+    info.cbSize = sizeof(info);
+    return GetGUIThreadInfo(GetCurrentThreadId(), &info) && (info.flags & (GUI_INMENUMODE | GUI_POPUPMENUMODE | GUI_SYSTEMMENUMODE));
+}
+
+// The keys that can be notes (letters, digits and punctuation), as they were when the keyboard was last taken.
+bool g_down[256] = {};
+ULONGLONG g_taken_at = 0;
+const ULONGLONG kBriefly = 150;  // ms: away longer than this, what was pressed was meant for the plug-in
+
+bool canBeNote(int vk) { return (vk >= '0' && vk <= 'Z') || (vk >= VK_OEM_1 && vk <= VK_OEM_8); }
+// (By the presses handed out so far, not the key itself: one pressed just as the plug-in is clicked is still on its way.)
+bool isDown(int vk) { return (GetKeyState(vk) & 0x8000) != 0; }
+
+void keyboardTaken() {
+    g_taken_at = GetTickCount64();
+    for (int vk = 0; vk < 256; ++vk) g_down[vk] = canBeNote(vk) && isDown(vk);
+}
+
+// The keys let go while the keyboard was away, and if it was only briefly, those pressed, given to the game: it would
+// never hear of them.
+void passOnKeys(HWND game) {
+    const bool briefly = GetTickCount64() - g_taken_at < kBriefly;
+    for (int vk = 0; vk < 256; ++vk) {
+        if (!canBeNote(vk) || g_down[vk] == isDown(vk)) continue;
+        const LPARAM scan = LPARAM(MapVirtualKeyW(UINT(vk), MAPVK_VK_TO_VSC)) << 16;
+        if (g_down[vk]) PostMessageW(game, WM_KEYUP, WPARAM(vk), scan | 0xC0000001);
+        else if (briefly) PostMessageW(game, WM_KEYDOWN, WPARAM(vk), scan | 1);
+        g_down[vk] = !g_down[vk];
+    }
+}
+
+// The keyboard back with the game, if the plug-in's window has it and nothing in it is being typed into (a knob of a
+// plug-in that takes the keyboard on every click, say). The mouse stays with the knob being turned.
 void settleKeyboard(HWND window) {
-    if (GetActiveWindow() != window) return;
-    if ((GetAsyncKeyState(VK_LBUTTON) | GetAsyncKeyState(VK_RBUTTON)) & 0x8000) return;  // (still held: a knob being turned)
-    if (typingIn(window)) return;
-    if (HWND game = GetWindow(window, GW_OWNER)) SetActiveWindow(game);
+    if (GetActiveWindow() != window || typingIn(window) || inMenu()) return;
+    HWND game = GetWindow(window, GW_OWNER);
+    if (!game) return;
+    HWND turning = GetCapture();
+    SetFocus(game);  // (makes it the active window too)
+    if (turning && GetCapture() != turning) SetCapture(turning);
+    passOnKeys(game);
 }
 
 LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) {
@@ -57,6 +98,18 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lpara
             return 0;
         case WM_MOUSEACTIVATE:  // a click in it (its editor's too, asked first) leaves the game the active window
             return MA_NOACTIVATE;
+        case WM_ACTIVATE:  // the plug-in took the keyboard
+            if (LOWORD(wparam) != WA_INACTIVE) {
+                keyboardTaken();
+                PostMessageW(hwnd, kSettleKeyboard, 0, 0);
+            }
+            break;
+        case WM_PARENTNOTIFY:  // a click in the plug-in's editor, about to be dealt with (after typing in it, say)
+            if (LOWORD(wparam) == WM_LBUTTONDOWN || LOWORD(wparam) == WM_RBUTTONDOWN) PostMessageW(hwnd, kSettleKeyboard, 0, 0);
+            break;
+        case kSettleKeyboard:
+            settleKeyboard(hwnd);
+            return 0;
         case WM_TIMER:
             if (wparam == kKeyboardTimer) {
                 settleKeyboard(hwnd);

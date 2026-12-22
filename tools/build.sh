@@ -41,11 +41,13 @@ fi
 cmake -S "$ROOT/audio_core" -B "$ROOT/audio_core/build" -DCMAKE_BUILD_TYPE="$CONFIG"
 TARGETS="engine_tests session_server_tests studiosim_session_server studiosim_audio"
 [ "$(uname -s)" = Darwin ] && TARGETS="$TARGETS plugin_panel_tests"  # (a plug-in's window and the keyboard, on a Mac)
+case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) TARGETS="$TARGETS plugin_window_tests" ;; esac  # (and on Windows)
 cmake --build "$ROOT/audio_core/build" --config "$CONFIG" --target $TARGETS -j "$(sysctl -n hw.ncpu 2>/dev/null || nproc)"
 case "$(uname -s)" in
   MINGW*|MSYS*|CYGWIN*)  # (Visual Studio builds each kind in a folder of its own)
     "$ROOT/audio_core/build/$CONFIG/engine_tests.exe"
-    "$ROOT/audio_core/build/$CONFIG/session_server_tests.exe" ;;
+    "$ROOT/audio_core/build/$CONFIG/session_server_tests.exe"
+    "$ROOT/audio_core/build/$CONFIG/plugin_window_tests.exe" ;;
   Darwin)
     "$ROOT/audio_core/build/engine_tests"
     "$ROOT/audio_core/build/session_server_tests"

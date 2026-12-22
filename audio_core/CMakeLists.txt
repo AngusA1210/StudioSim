@@ -206,6 +206,10 @@ if(APPLE)
     target_include_directories(plugin_panel_tests PRIVATE src/core)
     target_compile_options(plugin_panel_tests PRIVATE -fobjc-arc)
     target_link_libraries(plugin_panel_tests PRIVATE "-framework AppKit")
+elseif(WIN32)  # (and on Windows, tests/plugin_window_tests.cpp)
+    add_executable(plugin_window_tests tests/plugin_window_tests.cpp src/core/plugin_window_win.cpp)
+    target_include_directories(plugin_window_tests PRIVATE src/core)
+    target_link_libraries(plugin_window_tests PRIVATE user32 gdi32)
 endif()
 
 # ── Godot extension ─────────────────────────────────────────────────────────────────────────────────────────
