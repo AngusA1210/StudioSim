@@ -398,6 +398,19 @@ func average_level(id: int, duration: float) -> float:
 	return sqrt(total / maxi(count, 1))
 
 
+## What an instrument's fader does to its level, in dB: after it against before it, over the same frames (so a pad's
+## swelling and ebbing doesn't come into it, as it would in comparing its level at one time with another).
+func fader_gain(id: int, duration: float) -> float:
+	var before := 0.0
+	var after := 0.0
+	var until := Time.get_ticks_msec() + int(duration * 1000.0)
+	while Time.get_ticks_msec() < until:
+		before += pow(main.audio.get_source_level(id, true), 2.0)
+		after += pow(main.audio.get_source_level(id), 2.0)
+		await process_frame
+	return linear_to_db(sqrt(after / before)) if before > 0.0 else -INF
+
+
 ## What it puts into the room and into the mix, over the same frames: (room, mix).
 func room_and_mix(id: int, duration: float) -> Vector2:
 	var total := Vector2.ZERO
@@ -1267,7 +1280,7 @@ func _run() -> void:
 	await seconds(1.5)
 	audio.note_on(pad.source_id, 57, 0.8)  # one held note to measure
 	await seconds(1.5)
-	var full: float = await average_level(pad.source_id, 1.5)
+	var full: float = await fader_gain(pad.source_id, 1.5)
 	# Drag the pad's fader cap down by as far as 12 dB is on its scale.
 	var fader = pad_strip.fader
 	var travel: float = fader._travel_pixels()
@@ -1292,18 +1305,18 @@ func _run() -> void:
 	lift.pressed = false
 	view.push_input(lift)
 	await seconds(0.4)
-	var lowered: float = await average_level(pad.source_id, 1.5)
-	check(absf(pad.level_db + 12.0) < 0.6 and absf(linear_to_db(lowered / full) + 12.0) < 1.0 and pad_strip.value.text.begins_with("-1"),
-		"dragging the pad's fader down 12 dB makes it 12 dB quieter", "fader at %s, %.1f dB quieter" % [pad_strip.value.text, -linear_to_db(lowered / full)])
+	var lowered: float = await fader_gain(pad.source_id, 1.5) - full
+	check(absf(pad.level_db + 12.0) < 0.6 and absf(lowered - pad.level_db) < 0.3 and pad_strip.value.text.begins_with("-1"),
+		"dragging the pad's fader down 12 dB makes it 12 dB quieter", "fader at %s, %.1f dB quieter" % [pad_strip.value.text, -lowered])
 	var twice := press.duplicate()
 	twice.double_click = true
 	view.push_input(twice)
 	await frames(2)
 	view.push_input(lift)
 	await seconds(0.4)
-	var restored: float = await average_level(pad.source_id, 1.5)
-	check(is_equal_approx(pad.level_db, 0.0) and absf(linear_to_db(restored / full)) < 1.0, "double-clicking the fader puts it back to 0 dB",
-		"%+.1f dB" % linear_to_db(restored / full))
+	var restored: float = await fader_gain(pad.source_id, 1.5) - full
+	check(is_equal_approx(pad.level_db, 0.0) and absf(restored) < 0.3, "double-clicking the fader puts it back to 0 dB",
+		"%+.1f dB" % restored)
 	await click(pad_strip.solo.get_global_rect().get_center())
 	await seconds(0.5)
 	var soloed_drums: float = await average_level(drums.source_id, 0.5)
